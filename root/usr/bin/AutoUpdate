@@ -54,8 +54,8 @@ Remote_detection() {
        grep -qE "RELEASE_DOWNLOAD" "/etc/openwrt_update"; then
         chmod 755 /etc/openwrt_update
         . /etc/openwrt_update
-        RELEASE_DOWNLOAD1="${GITHUB_PROXY}/${RELEASE_DOWNLOAD}"
-        RELEASE_DOWNLOAD2="${RELEASE_DOWNLOAD}"
+        RELEASE_DOWNLOAD_PROXY="${GITHUB_PROXY}/${RELEASE_DOWNLOAD}"   # 代理地址（备用）
+        RELEASE_DOWNLOAD_DIRECT="${RELEASE_DOWNLOAD}"                    # 直连地址（首选）
     else
         TIME r "缺少openwrt_update文件"
     fi
@@ -100,16 +100,16 @@ Remote_detection() {
                 time_diff=$(( (current_time - file_mtime) / 60 ))
                 TIME g "比对后的时间：$time_diff"
                 [ $time_diff -ge 3 ] && \
-                if ! uclient-fetch --no-check-certificate --timeout=40 "$RELEASE_DOWNLOAD1/zzz_api" -O "$tmpapi_version"; then
-                    # 若 wget 失败，使用 uclient-fetch 下载
-                    wget -q --show-progress --no-check-certificate --no-use-server-timestamps --timeout=40 -t 1 "$RELEASE_DOWNLOAD2/zzz_api" -O "$tmpapi_version"
+                if ! uclient-fetch --no-check-certificate --timeout=40 "$RELEASE_DOWNLOAD_DIRECT/zzz_api" -O "$tmpapi_version"; then
+                    # 直连失败，改用 wget 走代理下载
+                    wget -q --show-progress --no-check-certificate --no-use-server-timestamps --timeout=40 -t 1 "$RELEASE_DOWNLOAD_PROXY/zzz_api" -O "$tmpapi_version"
                 fi
             fi
         fi
     else
-        if ! uclient-fetch --no-check-certificate --timeout=40 "$RELEASE_DOWNLOAD1/zzz_api" -O "$tmpapi_version"; then
-          # 若 wget 失败，使用 uclient-fetch 下载
-          wget -q --show-progress --no-check-certificate --no-use-server-timestamps --timeout=40 -t 1 "$RELEASE_DOWNLOAD2/zzz_api" -O "$tmpapi_version"
+        if ! uclient-fetch --no-check-certificate --timeout=40 "$RELEASE_DOWNLOAD_DIRECT/zzz_api" -O "$tmpapi_version"; then
+          # 直连失败，改用 wget 走代理下载
+          wget -q --show-progress --no-check-certificate --no-use-server-timestamps --timeout=40 -t 1 "$RELEASE_DOWNLOAD_PROXY/zzz_api" -O "$tmpapi_version"
         fi
     fi
 
@@ -218,18 +218,13 @@ Remote_download() {
     fi
 
     TIME g "开始下载云端固件"
-    if [ "$(curl -I -s --connect-timeout 8 google.com -w %{http_code} | tail -n1)" = "301" ]; then
-        echo "$RELEASE_DOWNLOAD2/$REMOTE_FIRMWARE"
-        if ! wget -q --show-progress --no-check-certificate -t 1 "$RELEASE_DOWNLOAD2/$REMOTE_FIRMWARE" -O "$DOWNLOAD_PATH/$REMOTE_FIRMWARE"; then
-          # 若 wget 失败，使用 uclient-fetch 下载
-          uclient-fetch --no-check-certificate --timeout=600 "$RELEASE_DOWNLOAD1/$REMOTE_FIRMWARE" -O "$DOWNLOAD_PATH/$REMOTE_FIRMWARE"
-        fi
-    else
-        echo "$RELEASE_DOWNLOAD1/$REMOTE_FIRMWARE"
-        if ! wget -q --show-progress --no-check-certificate -t 1 "$RELEASE_DOWNLOAD1/$REMOTE_FIRMWARE" -O "$DOWNLOAD_PATH/$REMOTE_FIRMWARE"; then
-          # 若 wget 失败，使用 uclient-fetch 下载
-          uclient-fetch --no-check-certificate --timeout=600 "$RELEASE_DOWNLOAD2/$REMOTE_FIRMWARE" -O "$DOWNLOAD_PATH/$REMOTE_FIRMWARE"
-        fi
+    # 统一下载顺序：优先直连，失败后再走代理
+    echo "$RELEASE_DOWNLOAD_DIRECT/$REMOTE_FIRMWARE"
+    # 直连：连接超时10秒、读取超时180秒、共尝试2次；仍失败则走代理
+    if ! wget -q --show-progress --no-check-certificate --connect-timeout=10 --read-timeout=180 -t 2 "$RELEASE_DOWNLOAD_DIRECT/$REMOTE_FIRMWARE" -O "$DOWNLOAD_PATH/$REMOTE_FIRMWARE"; then
+      # 直连失败，改用 uclient-fetch 走代理下载
+      echo "$RELEASE_DOWNLOAD_PROXY/$REMOTE_FIRMWARE"
+      uclient-fetch --no-check-certificate --timeout=600 "$RELEASE_DOWNLOAD_PROXY/$REMOTE_FIRMWARE" -O "$DOWNLOAD_PATH/$REMOTE_FIRMWARE"
     fi
 
     # 检查下载是否成功
