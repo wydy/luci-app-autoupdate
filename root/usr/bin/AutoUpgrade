@@ -96,9 +96,9 @@ Remote_detection() {
     TIME y "获取API数据中..."
     RELEASE_DOWNLOAD_PROXY="${GITHUB_PROXY}/${RELEASE_DOWNLOAD}"   # 代理地址（备用）
     RELEASE_DOWNLOAD_DIRECT="${RELEASE_DOWNLOAD}"                    # 直连地址（首选）
-    if ! uclient-fetch --no-check-certificate --timeout=40 "$RELEASE_DOWNLOAD_DIRECT/zzz_api" -O "$tmpapi_version"; then
-        # 直连失败，改用 wget 走代理下载
-        wget -q --show-progress --no-check-certificate --no-use-server-timestamps --timeout=40 -t 1 "$RELEASE_DOWNLOAD_PROXY/zzz_api" -O "$tmpapi_version"
+    if ! wget -q --show-progress --no-check-certificate --no-use-server-timestamps --timeout=40 -t 5 "$RELEASE_DOWNLOAD_DIRECT/zzz_api" -O "$tmpapi_version"; then
+        # 直连失败，改用代理下载
+        wget -q --show-progress --no-check-certificate --no-use-server-timestamps --timeout=40 -t 5 "$RELEASE_DOWNLOAD_PROXY/zzz_api" -O "$tmpapi_version"
     fi
 
     # 检查 API 数据是否包含有效信息
@@ -265,7 +265,7 @@ Remote_download() {
     if ! wget -q --show-progress --no-check-certificate --connect-timeout=10 --read-timeout=180 -t 2 "$RELEASE_DOWNLOAD_DIRECT/$REMOTE_FIRMWARE" -O "$DOWNLOAD_PATH/$REMOTE_FIRMWARE"; then
       # 直连失败，改用 uclient-fetch 走代理下载
       TIME q "固件链接：$RELEASE_DOWNLOAD_PROXY/$REMOTE_FIRMWARE"
-      uclient-fetch --no-check-certificate --timeout=600 "$RELEASE_DOWNLOAD_PROXY/$REMOTE_FIRMWARE" -O "$DOWNLOAD_PATH/$REMOTE_FIRMWARE"
+      wget -q --show-progress --no-check-certificate --timeout=600 "$RELEASE_DOWNLOAD_PROXY/$REMOTE_FIRMWARE" -O "$DOWNLOAD_PATH/$REMOTE_FIRMWARE"
     fi
 
     # 检查下载是否成功
